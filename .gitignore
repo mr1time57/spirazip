@@ -1,0 +1,24 @@
+# XcodeGen output
+*.xcodeproj/
+*.xcworkspace/
+
+# Build products
+build/
+DerivedData/
+Payload/
+*.ipa
+*.dSYM/
+*.xcuserstate
+xcuserdata/
+.swiftpm/
+
+# macOS / editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Python
+__pycache__/
+*.pyc
+.venv/
