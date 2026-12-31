@@ -58,12 +58,12 @@ enum LibArchiveEngine {
         }
         if lower.contains("truncated") || lower.contains("corrupt") || lower.contains("damaged") || lower.contains("malformed")
             || lower.contains("unrecognized") || lower.contains("not a valid") || lower.contains("bad ") {
-            return .corruptArchive(detail: message)
+            return .corruptArchive(message)
         }
         if lower.contains("no such file") || lower.contains("cannot open") || lower.contains("failed to open") {
             return .notFound
         }
-        return .corruptArchive(detail: message.isEmpty ? "کد \(rc)" : message)
+        return .corruptArchive(message.isEmpty ? "کد \(rc)" : message)
     }
 
     // MARK: - Opening archives

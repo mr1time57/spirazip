@@ -132,7 +132,7 @@ enum UnrarEngine {
         var filesExtracted = 0
         var directoriesExtracted = 0
         var skippedUnsafe = 0
-        var skippedSymlinks = 0
+        let skippedSymlinks = 0
 
         for (index, raw) in rawEntries.enumerated() {
             if cancellation?.isCancelled == true { throw ArchiveOperationError.cancelled }

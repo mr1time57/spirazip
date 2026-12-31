@@ -1,7 +1,7 @@
 import Foundation
 
 /// Observable state for a single long-running operation, shown in `ProgressSheet`.
-final class OperationController: ObservableObject, Identifiable {
+final class OperationController: ObservableObject, Identifiable, @unchecked Sendable {
     let id = UUID()
     @Published var title: String
     @Published var currentEntry: String = ""
