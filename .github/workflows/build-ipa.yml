@@ -1,0 +1,94 @@
+name: Build SpiraZip Unsigned IPA
+
+"on":
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain versions
+        run: |
+          xcodebuild -version
+          xcode-select -p
+          swift --version
+          python3 --version
+
+      - name: Verify bundle verifier logic (fast feedback)
+        run: python3 scripts/verify_bundle.py --simulate build/sim-bundle --self-test
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml
+
+      - name: Resolve SwiftPM packages
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project SpiraZip.xcodeproj \
+            -scheme SpiraZip \
+            -resolvePackageDependencies
+
+      - name: Build unsigned device app
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project SpiraZip.xcodeproj \
+            -scheme SpiraZip \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Verify unsigned bundle
+        run: python3 scripts/verify_bundle.py build/Build/Products/Release-iphoneos/SpiraZip.app
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP="build/Build/Products/Release-iphoneos/SpiraZip.app"
+          rm -rf Payload SpiraZip.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          ditto -c -k --sequesterRsrc --keepParent Payload SpiraZip.ipa
+          unzip -t SpiraZip.ipa
+          unzip -l SpiraZip.ipa > ipa-contents.txt
+          cat ipa-contents.txt
+          grep -q "Payload/SpiraZip.app/SpiraZip$" ipa-contents.txt
+          grep -q "Payload/SpiraZip.app/Info.plist" ipa-contents.txt
+          grep -q "Payload/SpiraZip.app/PrivacyInfo.xcprivacy" ipa-contents.txt
+          grep -q "Payload/SpiraZip.app/Assets.car" ipa-contents.txt
+          if grep -q "_CodeSignature\|embedded.mobileprovision" ipa-contents.txt; then
+            echo "ERROR: signed artifacts leaked into the IPA" >&2
+            exit 1
+          fi
+          shasum -a 256 SpiraZip.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: spirazip-ipa
+          path: SpiraZip.ipa
+          if-no-files-found: error
+
+      - name: Attach IPA to GitHub Release (version tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --generate-notes
+          gh release upload "$TAG" SpiraZip.ipa --clobber
